@@ -1,0 +1,1754 @@
+openapi: 3.0.3
+info:
+  title: Hodler Exchange API
+  description: |
+    REST API для партнёрской интеграции с платформой Hodler Exchange.
+
+    ## Аутентификация
+
+    Все запросы требуют сессионный токен в заголовке:
+
+    ```http
+    Authorization: JWT <session_token>
+    ```
+
+    ### Как получить токен
+
+    **Шаг 1. Сформировать партнёрский JWT**
+
+    Подпишите payload своим RSA приватным ключом (алгоритм RS256).
+
+    | Поле | Тип | Описание |
+    |------|-----|----------|
+    | `exp` | int | Unix-timestamp истечения (например, now + 3600) |
+    | `jti` | string | Уникальный идентификатор запроса |
+
+    ```python
+    import jwt, base64, time, random
+
+    private_key = base64.b64decode("<ваш приватный ключ в base64>")
+    iat = int(time.time())
+
+    claims = {
+        "exp": iat + 3600,
+        "jti": hex(random.getrandbits(12)).upper()
+    }
+
+    jwt_token = jwt.encode(claims, private_key, algorithm="RS256")
+    ```
+
+    **Шаг 2. Обменять на сессионный токен**
+
+    ```python
+    import requests
+
+    response = requests.post(
+        "https://api.hodlerexchang.io/api/v4/session/jwt/",
+        json={
+            "kid": "ваш-api-key-uuid",
+            "jwt_token": jwt_token
+        }
+    )
+    session_token = response.json()["token"]
+    ```
+
+    **Шаг 3. Использовать токен в запросах**
+
+    ```python
+    headers = {"Authorization": f"JWT {session_token}"}
+    ```
+
+    > Срок действия сессионного токена задаётся в настройках API-ключа (`jwt_ttl` секунд).
+
+    ---
+
+    ## Тестовый режим
+
+    Позволяет тестировать интеграцию без реальных операций — никаких списаний, никаких обращений в АБС. Все ответы возвращают реалистичные mock-данные.
+
+    ### Активация
+
+    Добавь заголовок к любому запросу:
+
+    ```
+    X-Hodler-Test: 1
+    ```
+
+    > Авторизация работает в штатном режиме — токен обязателен. Тестовый режим подменяет только бизнес-логику.
+
+    ### Поддерживаемые URL
+
+    | Метод | Путь |
+    |-------|------|
+    | POST | `/api/v4/partners/payin/` |
+    | GET | `/api/v4/partners/payin/{id}/` |
+    | POST | `/api/v4/partners/payout/` |
+    | GET | `/api/v4/partners/payout/{id}/` |
+    | POST | `/api/v4/partners/accounts/signup/` |
+    | POST | `/api/v4/partners/accounts/users/info/` |
+
+    ### Сценарии — user_id
+
+    | user_id | Статус | message_code | Описание |
+    |---------|--------|--------------|----------|
+    | любое | 201 | — | Успешный mock-ответ |
+    | `test_not_found` | 404 | USER_NOT_FOUND | Пользователь не найден |
+    | `test_frozen` | 400 | USER_ACCOUNT_FROZEN | Аккаунт суб-пользователя заморожен |
+    | `test_no_kyc` | 400 | USER_KYC_REQUIRED | KYC не пройден |
+    | `test_account_frozen` | 400 | ACCOUNT_FROZEN | Аккаунт партнёра заморожен |
+
+    ### Сценарии — суммы
+
+    `receive_amount` для payout, `pay_amount` для payin.
+
+    | Значение | Статус | message_code | Описание |
+    |----------|--------|--------------|----------|
+    | > 0 | 201 | — | Успешный ответ |
+    | 0 или отрицательное | 400 | INVALID_AMOUNT | Некорректная сумма |
+    | не число | 400 | INVALID_AMOUNT | Ошибка парсинга |
+    | > 9999 (только payout) | 400 | INSUFFICIENT_BALANCE | Нехватка средств, в деталях required/available |
+
+    ### Сценарии — paymethod_id
+
+    | paymethod_id | Статус | message_code | Описание |
+    |--------------|--------|--------------|----------|
+    | любое | 201 | — | Успешный ответ |
+    | `99999` | 400 | PAYMETHOD_NOT_FOUND | Метод не найден |
+
+    ### Сценарии — ID объектов (GET payin/payout)
+
+    | ID | Статус | Результат |
+    |----|--------|-----------|
+    | `99999` | 404 | Объект не найден |
+    | ID % 4 == 0 | 200 | status = `created` |
+    | ID % 4 == 1 | 200 | status = `in_progress` |
+    | ID % 4 == 2 | 200 | status = `completed` |
+    | ID % 4 == 3 | 200 | status = `cancelled` |
+
+    > Примеры: ID=1 → in_progress, ID=2 → completed, ID=4 → created, ID=99999 → 404
+
+    ### Сценарии — Signup
+
+    | Поле | Значение | Статус | message_code |
+    |------|----------|--------|--------------|
+    | `email` | любой | 201 | — |
+    | `email` | `exists@test.com` | 400 | EMAIL_EXISTS |
+    | `phone` | без `+` или короче 10 символов | 400 | INVALID_PHONE |
+
+    ### Пример запроса
+
+    ```http
+    POST /api/v4/partners/payout/ HTTP/1.1
+    Authorization: Bearer <token>
+    X-Hodler-Test: 1
+    Content-Type: application/json
+
+    {
+      "paymethod_id": 1,
+      "user_id": "my_user_123",
+      "receive_amount": "500",
+      "withdrawal_details": { "phone": "+79001234567", "bank_id": 100000000001 }
+    }
+    ```
+  version: 1.0.0
+servers:
+- url: /
+tags:
+- name: Auth
+- name: Ваши клиенты
+- name: PayIn
+- name: PayOut
+- name: Утилиты
+paths:
+  /api/sms/mtsid/jwks/:
+    get:
+      tags:
+      - sms
+      operationId: sms_mtsid_jwks_retrieve
+      responses:
+        "200":
+          description: No response body
+      security:
+      - jwtAuth: []
+      - JWT: []
+      - {}
+    post:
+      tags:
+      - sms
+      operationId: sms_mtsid_jwks_create
+      responses:
+        "200":
+          description: No response body
+      security:
+      - jwtAuth: []
+      - JWT: []
+      - {}
+  /api/sms/mtsid/sms-otp-notification/:
+    get:
+      tags:
+      - sms
+      operationId: sms_mtsid_sms_otp_notification_retrieve
+      responses:
+        "200":
+          description: No response body
+      security:
+      - JWT: []
+      - {}
+    post:
+      tags:
+      - sms
+      operationId: sms_mtsid_sms_otp_notification_create
+      responses:
+        "200":
+          description: No response body
+      security:
+      - JWT: []
+      - {}
+  /api/sms/mtsid/webhook/:
+    get:
+      tags:
+      - sms
+      operationId: sms_mtsid_webhook_retrieve
+      responses:
+        "200":
+          description: No response body
+      security:
+      - JWT: []
+      - {}
+    post:
+      tags:
+      - sms
+      operationId: sms_mtsid_webhook_create
+      responses:
+        "200":
+          description: No response body
+      security:
+      - JWT: []
+      - {}
+  /api/v4/partners/accounts/signup/:
+    post:
+      tags:
+      - Ваши клиенты
+      summary: Регистрация Клиента
+      description: Создаёт клиента.
+      operationId: v4_partners_accounts_signup_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterV4Request"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/RegisterV4Request"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/RegisterV4Request"
+        required: true
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterV4Response"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterV4ErrorResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/accounts/users/info/:
+    post:
+      tags:
+      - Ваши клиенты
+      summary: Информация о Клиенте
+      description: "Возвращает данные клиента партнёра по Вашему ID, включая KYC."
+      operationId: v4_partners_accounts_users_info_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInfoRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/UserInfoRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UserInfoRequest"
+        required: true
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserInfoResponse"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserInfoNotFound"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/balance/:
+    get:
+      tags:
+      - Утилиты
+      summary: Баланс партнёра
+      description: Возвращает балансы всех счетов партнёра по каждой валюте.
+      operationId: v4_partners_balance_retrieve
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/payin/:
+    post:
+      tags:
+      - PayIn
+      summary: Создать PayIn
+      description: Создаёт заявку на пополнение (фиат → крипто) для суб-аккаунта партнёра.
+      operationId: v4_partners_payin_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePayInRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/CreatePayInRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreatePayInRequest"
+        required: true
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatePayInResponse"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayInErrorResponse"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayInNotFoundResponse2"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/payin/{payin_id}/:
+    get:
+      tags:
+      - PayIn
+      summary: Детали PayIn
+      description: Возвращает детальную информацию о конкретном PayIn (как _serialize_payin
+        с full=True).
+      operationId: v4_partners_payin_retrieve
+      parameters:
+      - name: payin_id
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: integer
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetailPayInResponse"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayInNotFoundResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/paymethods/:
+    get:
+      tags:
+      - Утилиты
+      summary: Список методов оплаты
+      description: Возвращает список активных методов оплаты и вывода. Без авторизации
+      operationId: v4_partners_paymethods_retrieve
+      parameters:
+      - name: currency
+        in: query
+        description: "Фильтр по коду валюты, например `RUB` или `USDT`"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: method
+        in: query
+        description: "Фильтр по методу: `card` | `crypto` | `bank_transfer` | `FPS`"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: type
+        in: query
+        description: "Фильтр по типу: `deposit` | `withdrawal`"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymethodListResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+      - {}
+  /api/v4/partners/payout/:
+    post:
+      tags:
+      - PayOut
+      summary: Создать PayOut
+      description: |+
+        Создаёт заявку на вывод средств для клиента партнёра.
+
+      operationId: v4_partners_payout_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePayOutRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/CreatePayOutRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/CreatePayOutRequest"
+        required: true
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatePayOutResponse"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayOutErrorResponse"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayOutUserNotFound"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/payout/{payout_id}/:
+    get:
+      tags:
+      - PayOut
+      summary: Детали PayOut
+      description: Возвращает детальную информацию о конкретном PayOut (как _serialize_payout
+        с full=True).
+      operationId: v4_partners_payout_retrieve
+      parameters:
+      - name: payout_id
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: integer
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DetailPayOutResponse"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayOutNotFoundResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/rate/:
+    get:
+      tags:
+      - Утилиты
+      summary: Курс конвертации
+      description: Возвращает курс конвертации между двумя валютами
+      operationId: v4_partners_rate_retrieve
+      parameters:
+      - name: amount
+        in: query
+        description: Сумма для расчёта (default=1)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: from_currency
+        in: query
+        description: Код валюты списания (напр. USDT)
+        required: true
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: to_currency
+        in: query
+        description: Код валюты зачисления (напр. RUB)
+        required: true
+        style: form
+        explode: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExchangeRateResponse"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExchangeRateErrorResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/session/jwt/:
+    post:
+      tags:
+      - Auth
+      summary: Получить JWT токен
+      description: |-
+        Обменивает подписанный партнёром JWT (RS256) на сессионный JWT платформы.
+
+        `kid` — UUID API-ключа партнёра, `jwt_token` — токен подписанный приватным ключом партнёра.
+      operationId: v4_session_jwt_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateJWTRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/GenerateJWTRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/GenerateJWTRequest"
+        required: true
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateJWTResponse"
+        "401":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateJWTUnauthorized"
+      security:
+      - jwtAuth: []
+      - JWT: []
+      - {}
+components:
+  schemas:
+    BalanceResponse:
+      required:
+      - balance
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        balance:
+          type: array
+          items:
+            $ref: "#/components/schemas/BalanceRow"
+      example:
+        balance:
+        - balance: balance
+          currency: currency
+          type: exchange
+        - balance: balance
+          currency: currency
+          type: exchange
+        ok: true
+    BalanceRow:
+      required:
+      - balance
+      - currency
+      - type
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/BalanceRowTypeEnum"
+        currency:
+          type: string
+        balance:
+          pattern: "^-?\\d{0,18}(?:\\.\\d{0,18})?$"
+          type: string
+          format: decimal
+      example:
+        balance: balance
+        currency: currency
+        type: exchange
+    BalanceRowTypeEnum:
+      type: string
+      description: |-
+        * `exchange` - Обменник
+        * `broker` - Брокер
+      enum:
+      - exchange
+      - broker
+    CreatePayInRequest:
+      required:
+      - pay_amount
+      - paymethod_id
+      - user_id
+      type: object
+      properties:
+        user_id:
+          type: string
+          description: external_id суб-аккаунта
+        paymethod_id:
+          type: integer
+          description: ID метода пополнения
+        rate:
+          type: string
+          description: "Курс конвертации (Если указан, производится проверка)"
+        pay_amount:
+          type: string
+          description: Сумма оплаты в валюте метода
+        purpose:
+          type: string
+          description: Назначение платежа
+    CreatePayInResponse:
+      required:
+      - ok
+      - payin
+      - payment_data
+      - status
+      type: object
+      properties:
+        payin:
+          $ref: "#/components/schemas/CreatePayInResponsePayin"
+        ok:
+          type: boolean
+        payment_data:
+          type: string
+          description: Реквизиты для оплаты (Может быть ссылка/Могут быть реквизиты
+            в формате JSON)
+          nullable: true
+        status:
+          type: string
+          description: Статус Deposit (например created)
+      example:
+        payin:
+          receive_currency: receive_currency
+          pay_amount: pay_amount
+          created_at: created_at
+          pay_currency: pay_currency
+          paymethod:
+            method: method
+            name: name
+            id: 0
+          expires_at: expires_at
+          updated_at: updated_at
+          rate: rate
+          deposit:
+            fee_percentage: fee_percentage
+            amount: amount
+            fee_amount: fee_amount
+            id: id
+            status: status
+          receive_amount: receive_amount
+          id: 1
+          conversion:
+            to_amount: to_amount
+            rate: rate
+            from_amount: from_amount
+            id: 6
+            status: status
+          status: status
+        payment_data: payment_data
+        ok: true
+        status: status
+    CreatePayInResponseConversion:
+      required:
+      - from_amount
+      - id
+      - rate
+      - status
+      - to_amount
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        to_amount:
+          type: string
+          nullable: true
+        rate:
+          type: string
+          nullable: true
+        from_amount:
+          type: string
+          nullable: true
+      example:
+        to_amount: to_amount
+        rate: rate
+        from_amount: from_amount
+        id: 6
+        status: status
+    CreatePayInResponseDeposit:
+      required:
+      - amount
+      - fee_amount
+      - fee_percentage
+      - id
+      - status
+      type: object
+      properties:
+        id:
+          type: string
+          description: UUID депозита
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        amount:
+          type: string
+          nullable: true
+        fee_amount:
+          type: string
+          nullable: true
+        fee_percentage:
+          type: string
+          nullable: true
+      example:
+        fee_percentage: fee_percentage
+        amount: amount
+        fee_amount: fee_amount
+        id: id
+        status: status
+    CreatePayInResponsePayin:
+      required:
+      - conversion
+      - created_at
+      - deposit
+      - expires_at
+      - id
+      - pay_amount
+      - pay_currency
+      - paymethod
+      - rate
+      - receive_amount
+      - receive_currency
+      - status
+      - updated_at
+      type: object
+      properties:
+        paymethod:
+          $ref: "#/components/schemas/CreatePayInResponsePaymethod"
+        conversion:
+          $ref: "#/components/schemas/CreatePayInResponseConversion"
+        deposit:
+          $ref: "#/components/schemas/CreatePayInResponseDeposit"
+        id:
+          type: integer
+        status:
+          type: string
+        pay_currency:
+          type: string
+        pay_amount:
+          type: string
+        receive_currency:
+          type: string
+        receive_amount:
+          type: string
+          nullable: true
+        rate:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        updated_at:
+          type: string
+      example:
+        receive_currency: receive_currency
+        pay_amount: pay_amount
+        created_at: created_at
+        pay_currency: pay_currency
+        paymethod:
+          method: method
+          name: name
+          id: 0
+        expires_at: expires_at
+        updated_at: updated_at
+        rate: rate
+        deposit:
+          fee_percentage: fee_percentage
+          amount: amount
+          fee_amount: fee_amount
+          id: id
+          status: status
+        receive_amount: receive_amount
+        id: 1
+        conversion:
+          to_amount: to_amount
+          rate: rate
+          from_amount: from_amount
+          id: 6
+          status: status
+        status: status
+    CreatePayInResponsePaymethod:
+      required:
+      - id
+      - method
+      - name
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        method:
+          type: string
+      example:
+        method: method
+        name: name
+        id: 0
+    CreatePayOutRequest:
+      required:
+      - paymethod_id
+      - receive_amount
+      - user_id
+      - withdrawal_details
+      type: object
+      properties:
+        paymethod_id:
+          type: integer
+          description: 'ID метода вывода '
+        external_id:
+          type: string
+          description: Внешний ID
+        user_id:
+          type: string
+          description: Ваш IDклиента
+        rate:
+          type: string
+          description: "Курс конвертации (Если указан, производится проверка)"
+        receive_amount:
+          type: string
+          description: Сумма к зачислению
+        withdrawal_details:
+          $ref: "#/components/schemas/CreatePayOutWithdrawalDetails"
+    CreatePayOutResponse:
+      required:
+      - ok
+      - payout
+      type: object
+      properties:
+        payout:
+          $ref: "#/components/schemas/CreatePayOutResponsePayout"
+        ok:
+          type: boolean
+      example:
+        payout:
+          from_amount: from_amount
+          created_at: created_at
+          withdrawal:
+            fee_percentage: fee_percentage
+            amount: amount
+            fee_amount: fee_amount
+            external_id: external_id
+            id: id
+            status: status
+          paymethod:
+            method: method
+            name: name
+            id: 0
+          to_amount: to_amount
+          expires_at: expires_at
+          updated_at: updated_at
+          rate: rate
+          from_currency: from_currency
+          id: 1
+          conversion:
+            to_amount: to_amount
+            rate: rate
+            from_amount: from_amount
+            id: 6
+            status: status
+          status: status
+          to_currency: to_currency
+        ok: true
+    CreatePayOutResponseConversion:
+      required:
+      - from_amount
+      - id
+      - rate
+      - status
+      - to_amount
+      type: object
+      properties:
+        id:
+          type: integer
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        to_amount:
+          type: string
+          nullable: true
+        rate:
+          type: string
+          nullable: true
+        from_amount:
+          type: string
+          nullable: true
+      example:
+        to_amount: to_amount
+        rate: rate
+        from_amount: from_amount
+        id: 6
+        status: status
+    CreatePayOutResponsePaymethod:
+      required:
+      - id
+      - method
+      - name
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        method:
+          type: string
+      example:
+        method: method
+        name: name
+        id: 0
+    CreatePayOutResponsePayout:
+      required:
+      - conversion
+      - created_at
+      - expires_at
+      - from_amount
+      - from_currency
+      - id
+      - paymethod
+      - rate
+      - status
+      - to_amount
+      - to_currency
+      - updated_at
+      - withdrawal
+      type: object
+      properties:
+        paymethod:
+          $ref: "#/components/schemas/CreatePayOutResponsePaymethod"
+        conversion:
+          $ref: "#/components/schemas/CreatePayOutResponseConversion"
+        withdrawal:
+          $ref: "#/components/schemas/CreatePayOutResponseWithdrawal"
+        id:
+          type: integer
+        status:
+          type: string
+        from_currency:
+          type: string
+        from_amount:
+          type: string
+        to_currency:
+          type: string
+        to_amount:
+          type: string
+          nullable: true
+        rate:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        updated_at:
+          type: string
+      example:
+        from_amount: from_amount
+        created_at: created_at
+        withdrawal:
+          fee_percentage: fee_percentage
+          amount: amount
+          fee_amount: fee_amount
+          external_id: external_id
+          id: id
+          status: status
+        paymethod:
+          method: method
+          name: name
+          id: 0
+        to_amount: to_amount
+        expires_at: expires_at
+        updated_at: updated_at
+        rate: rate
+        from_currency: from_currency
+        id: 1
+        conversion:
+          to_amount: to_amount
+          rate: rate
+          from_amount: from_amount
+          id: 6
+          status: status
+        status: status
+        to_currency: to_currency
+    CreatePayOutResponseWithdrawal:
+      required:
+      - amount
+      - external_id
+      - fee_amount
+      - fee_percentage
+      - id
+      - status
+      type: object
+      properties:
+        id:
+          type: string
+          description: UUID вывода
+          nullable: true
+        status:
+          type: string
+          nullable: true
+        external_id:
+          type: string
+          nullable: true
+        amount:
+          type: string
+          nullable: true
+        fee_amount:
+          type: string
+          nullable: true
+        fee_percentage:
+          type: string
+          nullable: true
+      example:
+        fee_percentage: fee_percentage
+        amount: amount
+        fee_amount: fee_amount
+        external_id: external_id
+        id: id
+        status: status
+    CreatePayOutWithdrawalDetails:
+      required:
+      - bank_receiver
+      type: object
+      properties:
+        phone:
+          type: string
+          description: Номер телефона
+        bank_receiver:
+          type: string
+          description: ID банка
+    DetailPayInResponse:
+      required:
+      - ok
+      - payin
+      type: object
+      properties:
+        payin:
+          $ref: "#/components/schemas/DetailPayInResponsePayin"
+        ok:
+          type: boolean
+      example:
+        payin:
+          receive_currency: receive_currency
+          pay_amount: pay_amount
+          created_at: created_at
+          pay_currency: pay_currency
+          paymethod:
+            method: method
+            name: name
+            id: 0
+          expires_at: expires_at
+          updated_at: updated_at
+          rate: rate
+          deposit:
+            fee_percentage: fee_percentage
+            amount: amount
+            fee_amount: fee_amount
+            id: id
+            status: status
+          receive_amount: receive_amount
+          payment_data: ""
+          id: 0
+          conversion:
+            to_amount: to_amount
+            rate: rate
+            from_amount: from_amount
+            id: 6
+            status: status
+          status: status
+        ok: true
+    DetailPayInResponsePayin:
+      required:
+      - conversion
+      - created_at
+      - deposit
+      - expires_at
+      - id
+      - pay_amount
+      - pay_currency
+      - paymethod
+      - rate
+      - receive_amount
+      - receive_currency
+      - status
+      - updated_at
+      type: object
+      properties:
+        paymethod:
+          $ref: "#/components/schemas/CreatePayInResponsePaymethod"
+        conversion:
+          $ref: "#/components/schemas/CreatePayInResponseConversion"
+        deposit:
+          $ref: "#/components/schemas/CreatePayInResponseDeposit"
+        id:
+          type: integer
+        status:
+          type: string
+        pay_currency:
+          type: string
+        pay_amount:
+          type: string
+        receive_currency:
+          type: string
+        receive_amount:
+          type: string
+          nullable: true
+        rate:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        payment_data:
+          nullable: true
+      example:
+        receive_currency: receive_currency
+        pay_amount: pay_amount
+        created_at: created_at
+        pay_currency: pay_currency
+        paymethod:
+          method: method
+          name: name
+          id: 0
+        expires_at: expires_at
+        updated_at: updated_at
+        rate: rate
+        deposit:
+          fee_percentage: fee_percentage
+          amount: amount
+          fee_amount: fee_amount
+          id: id
+          status: status
+        receive_amount: receive_amount
+        payment_data: ""
+        id: 0
+        conversion:
+          to_amount: to_amount
+          rate: rate
+          from_amount: from_amount
+          id: 6
+          status: status
+        status: status
+    DetailPayOutResponse:
+      required:
+      - ok
+      - payout
+      type: object
+      properties:
+        payout:
+          $ref: "#/components/schemas/DetailPayOutResponsePayout"
+        ok:
+          type: boolean
+      example:
+        payout:
+          from_amount: from_amount
+          created_at: created_at
+          withdrawal:
+            fee_percentage: fee_percentage
+            amount: amount
+            fee_amount: fee_amount
+            external_id: external_id
+            id: id
+            status: status
+          paymethod:
+            method: method
+            name: name
+            id: 0
+          to_amount: to_amount
+          expires_at: expires_at
+          updated_at: updated_at
+          rate: rate
+          withdrawal_details: ""
+          from_currency: from_currency
+          id: 0
+          conversion:
+            to_amount: to_amount
+            rate: rate
+            from_amount: from_amount
+            id: 6
+            status: status
+          status: status
+          to_currency: to_currency
+        ok: true
+    DetailPayOutResponsePayout:
+      required:
+      - conversion
+      - created_at
+      - expires_at
+      - from_amount
+      - from_currency
+      - id
+      - paymethod
+      - rate
+      - status
+      - to_amount
+      - to_currency
+      - updated_at
+      - withdrawal
+      type: object
+      properties:
+        paymethod:
+          $ref: "#/components/schemas/CreatePayOutResponsePaymethod"
+        conversion:
+          $ref: "#/components/schemas/CreatePayOutResponseConversion"
+        withdrawal:
+          $ref: "#/components/schemas/CreatePayOutResponseWithdrawal"
+        id:
+          type: integer
+        status:
+          type: string
+        from_currency:
+          type: string
+        from_amount:
+          type: string
+        to_currency:
+          type: string
+        to_amount:
+          type: string
+          nullable: true
+        rate:
+          type: string
+          nullable: true
+        expires_at:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        withdrawal_details:
+          nullable: true
+      example:
+        from_amount: from_amount
+        created_at: created_at
+        withdrawal:
+          fee_percentage: fee_percentage
+          amount: amount
+          fee_amount: fee_amount
+          external_id: external_id
+          id: id
+          status: status
+        paymethod:
+          method: method
+          name: name
+          id: 0
+        to_amount: to_amount
+        expires_at: expires_at
+        updated_at: updated_at
+        rate: rate
+        withdrawal_details: ""
+        from_currency: from_currency
+        id: 0
+        conversion:
+          to_amount: to_amount
+          rate: rate
+          from_amount: from_amount
+          id: 6
+          status: status
+        status: status
+        to_currency: to_currency
+    ExchangeRateErrorResponse:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    ExchangeRateResponse:
+      required:
+      - from_amount
+      - from_currency
+      - ok
+      - rate
+      - to_amount
+      - to_currency
+      type: object
+      properties:
+        ok:
+          type: boolean
+        from_currency:
+          type: string
+        to_currency:
+          type: string
+        rate:
+          type: string
+        from_amount:
+          type: string
+        to_amount:
+          type: string
+      example:
+        to_amount: to_amount
+        rate: rate
+        from_currency: from_currency
+        from_amount: from_amount
+        ok: true
+        to_currency: to_currency
+    GenerateJWTRequest:
+      required:
+      - jwt_token
+      - kid
+      type: object
+      properties:
+        kid:
+          type: string
+          description: UUID API-ключа (kid)
+        jwt_token:
+          type: string
+          description: "JWT, подписанный приватным ключом партнёра (RS256)"
+    GenerateJWTResponse:
+      required:
+      - token
+      type: object
+      properties:
+        token:
+          type: string
+          description: Сессионный JWT для дальнейших запросов
+      example:
+        token: token
+    GenerateJWTUnauthorized:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    MethodEnum:
+      type: string
+      description: |-
+        * `card` - card
+        * `crypto` - crypto
+        * `bank_transfer` - bank_transfer
+        * `FPS` - FPS
+      enum:
+      - card
+      - crypto
+      - bank_transfer
+      - FPS
+    PayInErrorResponse:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PayInNotFoundResponse:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    PayInNotFoundResponse2:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    PayOutErrorResponse:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PayOutNotFoundResponse:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    PayOutUserNotFound:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    PaymethodItem:
+      required:
+      - currency
+      - id
+      - max_amount
+      - method
+      - min_amount
+      - name
+      - type
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/PaymethodItemTypeEnum"
+        method:
+          $ref: "#/components/schemas/MethodEnum"
+        currency:
+          type: string
+        min_amount:
+          type: string
+          nullable: true
+        max_amount:
+          type: string
+          nullable: true
+      example:
+        method: card
+        min_amount: min_amount
+        name: name
+        max_amount: max_amount
+        currency: currency
+        id: 0
+        type: deposit
+    PaymethodItemTypeEnum:
+      type: string
+      description: |-
+        * `deposit` - deposit
+        * `withdrawal` - withdrawal
+      enum:
+      - deposit
+      - withdrawal
+    PaymethodListResponse:
+      required:
+      - ok
+      - results
+      type: object
+      properties:
+        ok:
+          type: boolean
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymethodItem"
+      example:
+        ok: true
+        results:
+        - method: card
+          min_amount: min_amount
+          name: name
+          max_amount: max_amount
+          currency: currency
+          id: 0
+          type: deposit
+        - method: card
+          min_amount: min_amount
+          name: name
+          max_amount: max_amount
+          currency: currency
+          id: 0
+          type: deposit
+    RegisterV4ErrorResponse:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    RegisterV4Request:
+      required:
+      - email
+      - phone
+      - user_id
+      type: object
+      properties:
+        email:
+          type: string
+          description: Email пользователя
+          format: email
+        user_id:
+          type: string
+          description: Внешний ID (external_id)
+        phone:
+          type: string
+          description: Номер телефона
+        user_type:
+          $ref: "#/components/schemas/RegisterV4RequestUserTypeEnum"
+    RegisterV4RequestUserTypeEnum:
+      type: string
+      description: |-
+        * `individual` - individual
+        * `legal_entity` - legal_entity
+      enum:
+      - individual
+      - legal_entity
+    RegisterV4Response:
+      required:
+      - kyc_url
+      - ok
+      - user_id
+      type: object
+      properties:
+        ok:
+          type: boolean
+        user_id:
+          type: string
+        kyc_url:
+          type: string
+          format: uri
+      example:
+        kyc_url: http://example.com/aeiou
+        user_id: user_id
+        ok: true
+    StatusEnum:
+      type: string
+      description: |-
+        * `created` - Создано
+        * `pending` - Ожидает
+        * `approved` - Одобрено
+        * `rejected` - Отклонено
+      enum:
+      - created
+      - pending
+      - approved
+      - rejected
+    UserInfoNotFound:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    UserInfoRequest:
+      required:
+      - user_id
+      type: object
+      properties:
+        user_id:
+          type: string
+          description: Ваш ID клиента
+    UserInfoResponse:
+      required:
+      - ok
+      - user
+      type: object
+      properties:
+        ok:
+          type: boolean
+        user:
+          $ref: "#/components/schemas/UserInfoResponseUser"
+      example:
+        ok: true
+        user:
+          kyc_status: true
+          frozen_account: true
+          user_type: individual
+          kyc:
+            updated_at: 2000-01-23T04:56:07.000+00:00
+            created_at: 2000-01-23T04:56:07.000+00:00
+            id: 0
+            status: created
+          created_at: 2000-01-23T04:56:07.000+00:00
+          external_id: external_id
+          id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+          verify_email: true
+          email: ""
+          username: username
+    UserInfoResponseKyc:
+      required:
+      - created_at
+      - id
+      - status
+      - updated_at
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          $ref: "#/components/schemas/StatusEnum"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      example:
+        updated_at: 2000-01-23T04:56:07.000+00:00
+        created_at: 2000-01-23T04:56:07.000+00:00
+        id: 0
+        status: created
+    UserInfoResponseUser:
+      required:
+      - created_at
+      - email
+      - external_id
+      - frozen_account
+      - id
+      - kyc
+      - kyc_status
+      - user_type
+      - username
+      - verify_email
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        user_type:
+          $ref: "#/components/schemas/UserInfoResponseUserUserTypeEnum"
+        kyc_status:
+          type: boolean
+        frozen_account:
+          type: boolean
+        verify_email:
+          type: boolean
+        external_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        kyc:
+          $ref: "#/components/schemas/UserInfoResponseKyc"
+      example:
+        kyc_status: true
+        frozen_account: true
+        user_type: individual
+        kyc:
+          updated_at: 2000-01-23T04:56:07.000+00:00
+          created_at: 2000-01-23T04:56:07.000+00:00
+          id: 0
+          status: created
+        created_at: 2000-01-23T04:56:07.000+00:00
+        external_id: external_id
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        verify_email: true
+        email: ""
+        username: username
+    UserInfoResponseUserUserTypeEnum:
+      type: string
+      description: |-
+        * `individual` - Физическое лицо
+        * `legal_entity` - Юридическое лицо
+      enum:
+      - individual
+      - legal_entity
+  securitySchemes:
+    jwtAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
