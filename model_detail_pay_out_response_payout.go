@@ -22,5 +22,5 @@ type DetailPayOutResponsePayout struct {
 	ExpiresAt string `json:"expires_at"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
-	WithdrawalDetails *Object `json:"withdrawal_details,omitempty"`
+	WithdrawalDetails *Object `json:"withdrawal_details"`
 }

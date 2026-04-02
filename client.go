@@ -52,8 +52,6 @@ type APIClient struct {
 
 	PayOutApi *PayOutApiService
 
-	SmsApi *SmsApiService
-
 	_Api *_ApiService
 }
 
@@ -77,7 +75,6 @@ func NewAPIClient(cfg *Configuration) *APIClient {
 	c.AuthApi = (*AuthApiService)(&c.common)
 	c.PayInApi = (*PayInApiService)(&c.common)
 	c.PayOutApi = (*PayOutApiService)(&c.common)
-	c.SmsApi = (*SmsApiService)(&c.common)
 	c._Api = (*_ApiService)(&c.common)
 
 	return c

@@ -160,71 +160,6 @@ tags:
 - name: PayOut
 - name: Утилиты
 paths:
-  /api/sms/mtsid/jwks/:
-    get:
-      tags:
-      - sms
-      operationId: sms_mtsid_jwks_retrieve
-      responses:
-        "200":
-          description: No response body
-      security:
-      - jwtAuth: []
-      - JWT: []
-      - {}
-    post:
-      tags:
-      - sms
-      operationId: sms_mtsid_jwks_create
-      responses:
-        "200":
-          description: No response body
-      security:
-      - jwtAuth: []
-      - JWT: []
-      - {}
-  /api/sms/mtsid/sms-otp-notification/:
-    get:
-      tags:
-      - sms
-      operationId: sms_mtsid_sms_otp_notification_retrieve
-      responses:
-        "200":
-          description: No response body
-      security:
-      - JWT: []
-      - {}
-    post:
-      tags:
-      - sms
-      operationId: sms_mtsid_sms_otp_notification_create
-      responses:
-        "200":
-          description: No response body
-      security:
-      - JWT: []
-      - {}
-  /api/sms/mtsid/webhook/:
-    get:
-      tags:
-      - sms
-      operationId: sms_mtsid_webhook_retrieve
-      responses:
-        "200":
-          description: No response body
-      security:
-      - JWT: []
-      - {}
-    post:
-      tags:
-      - sms
-      operationId: sms_mtsid_webhook_create
-      responses:
-        "200":
-          description: No response body
-      security:
-      - JWT: []
-      - {}
   /api/v4/partners/accounts/signup/:
     post:
       tags:
@@ -309,6 +244,264 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BalanceResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/conversions/calculate/:
+    post:
+      tags:
+      - Конвертация
+      summary: Расчёт конвертации (партнёр)
+      description: "Рассчитывает курс и суммы конвертации для пользователя, привяз\
+        анного к JWT сессии. Требуется заголовок `Authorization: JWT <token>`."
+      operationId: v4_partners_conversions_calculate_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerConversionCalculateRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PartnerConversionCalculateRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PartnerConversionCalculateRequest"
+        required: true
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConversionCalculateResponse"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConversionCalculateError"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConversionCalculateError500"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/conversions/create/:
+    post:
+      tags:
+      - Конвертация
+      summary: Создать конвертацию (партнёр)
+      description: "Выполняет конвертацию через АБС для пользователя JWT-сессии. П\
+        ри расхождении курса с ожидаемым вернётся 409, если не передан `accept_rate_deviation:\
+        \ true`."
+      operationId: v4_partners_conversions_create_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerConversionCreateRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PartnerConversionCreateRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PartnerConversionCreateRequest"
+        required: true
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConversionCreateResponse"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConversionCreateErr400"
+        "409":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConversionCreateErr409"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerConversionCreateErr500"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/deposit/generate-address/:
+    post:
+      tags:
+      - Пополнения
+      summary: Сгенерировать адрес для пополнения (партнёр)
+      description: Возвращает существующий или создаёт новый крипто-адрес для счёта
+        пользователя JWT-сессии. Только некастодиальные крипто-счета и активные токены.
+      operationId: v4_partners_deposit_generate_address_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerGenerateDepositAddressRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PartnerGenerateDepositAddressRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PartnerGenerateDepositAddressRequest"
+        required: true
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerGenerateDepositAddressResponse"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerGenAddrErr400"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerGenAddrErr404"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerGenAddrErr500"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/deposits/:
+    get:
+      tags:
+      - Пополнения
+      summary: Список депозитов (партнёр)
+      description: Пагинированный список депозитов пользователя JWT-сессии с фильтрами.
+      operationId: v4_partners_deposits_retrieve
+      parameters:
+      - name: currency
+        in: query
+        description: "Код валюты, например USDT"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: deposit_address
+        in: query
+        description: Адрес кошелька пополнения
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        description: Номер страницы (по умолчанию 1)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+      - name: page_size
+        in: query
+        description: "Размер страницы (1–100, по умолчанию 20)"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+      - name: status
+        in: query
+        description: Фильтр по статусу (можно передать несколько раз)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
+      - name: tx_id
+        in: query
+        description: Идентификатор транзакции в сети
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: type
+        in: query
+        description: "Тип: crypto | fiat"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDepositsListResponse"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDepositsListErr500"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/deposits/{deposit_id}/:
+    get:
+      tags:
+      - Пополнения
+      summary: Детали депозита (партнёр)
+      description: Полная информация по одному депозиту пользователя JWT-сессии.
+      operationId: v4_partners_deposits_retrieve_2
+      parameters:
+      - name: deposit_id
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDepositDetailResponse"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDepositDetailErr404"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerDepositDetailErr500"
       security:
       - jwtAuth: []
       - JWT: []
@@ -548,6 +741,158 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExchangeRateErrorResponse"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/withdrawal/create/:
+    post:
+      tags:
+      - Выводы
+      summary: Создать заявку на вывод (партнёр)
+      description: Создаёт заявку на вывод для пользователя JWT-сессии. Поля реквизитов
+        в `details` задаются конфигурацией выбранного Paymethod (обязательные — из
+        настроек метода).
+      operationId: v4_partners_withdrawal_create_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerWithdrawalCreateRequest"
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/PartnerWithdrawalCreateRequest"
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PartnerWithdrawalCreateRequest"
+        required: true
+      responses:
+        "201":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalCreateResponse"
+        "400":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalCreateErr400"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalCreateErr404"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalCreateErr500"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/withdrawals/:
+    get:
+      tags:
+      - Выводы
+      summary: Список выводов (партнёр)
+      description: Пагинированный список заявок на вывод пользователя JWT-сессии.
+      operationId: v4_partners_withdrawals_retrieve
+      parameters:
+      - name: currency
+        in: query
+        description: Код валюты
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      - name: page
+        in: query
+        description: Номер страницы (по умолчанию 1)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+      - name: page_size
+        in: query
+        description: "Размер страницы (1–100, по умолчанию 20)"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: integer
+      - name: status
+        in: query
+        description: Фильтр по статусу (можно передать несколько раз)
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
+      - name: type
+        in: query
+        description: "Тип: crypto | fiat"
+        required: false
+        style: form
+        explode: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalsListResponse"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalsListErr500"
+      security:
+      - jwtAuth: []
+      - JWT: []
+  /api/v4/partners/withdrawals/{withdrawal_id}/:
+    get:
+      tags:
+      - Выводы
+      summary: Детали вывода (партнёр)
+      description: Полная информация по одной заявке на вывод пользователя JWT-сессии.
+      operationId: v4_partners_withdrawals_retrieve_2
+      parameters:
+      - name: withdrawal_id
+        in: path
+        required: true
+        style: simple
+        explode: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalDetailResponse"
+        "404":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalDetailErr404"
+        "500":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWithdrawalDetailErr500"
       security:
       - jwtAuth: []
       - JWT: []
@@ -940,19 +1285,14 @@ components:
       properties:
         id:
           type: integer
-          nullable: true
         status:
           type: string
-          nullable: true
         to_amount:
           type: string
-          nullable: true
         rate:
           type: string
-          nullable: true
         from_amount:
           type: string
-          nullable: true
       example:
         to_amount: to_amount
         rate: rate
@@ -1011,13 +1351,10 @@ components:
           type: string
         to_amount:
           type: string
-          nullable: true
         rate:
           type: string
-          nullable: true
         expires_at:
           type: string
-          nullable: true
         created_at:
           type: string
         updated_at:
@@ -1063,22 +1400,16 @@ components:
         id:
           type: string
           description: UUID вывода
-          nullable: true
         status:
           type: string
-          nullable: true
         external_id:
           type: string
-          nullable: true
         amount:
           type: string
-          nullable: true
         fee_amount:
           type: string
-          nullable: true
         fee_percentage:
           type: string
-          nullable: true
       example:
         fee_percentage: fee_percentage
         amount: amount
@@ -1269,6 +1600,7 @@ components:
       - to_currency
       - updated_at
       - withdrawal
+      - withdrawal_details
       type: object
       properties:
         paymethod:
@@ -1289,19 +1621,15 @@ components:
           type: string
         to_amount:
           type: string
-          nullable: true
         rate:
           type: string
-          nullable: true
         expires_at:
           type: string
-          nullable: true
         created_at:
           type: string
         updated_at:
           type: string
-        withdrawal_details:
-          nullable: true
+        withdrawal_details: {}
       example:
         from_amount: from_amount
         created_at: created_at
@@ -1416,6 +1744,638 @@ components:
       - crypto
       - bank_transfer
       - FPS
+    PartnerConversionCalculateBlock:
+      required:
+      - base_currency
+      - from_amount
+      - from_currency
+      - limits
+      - rate
+      - to_amount
+      - to_currency
+      type: object
+      properties:
+        from_currency:
+          type: string
+        base_currency:
+          type: string
+        to_currency:
+          type: string
+        from_amount:
+          type: string
+        to_amount:
+          type: string
+        rate:
+          type: string
+        limits:
+          $ref: "#/components/schemas/PartnerConversionLimits"
+        account_balance:
+          description: "Балансы счетов from/to или null, если пользователь не опре\
+            делён"
+          nullable: true
+      example:
+        base_currency: base_currency
+        to_amount: to_amount
+        account_balance: ""
+        rate: rate
+        from_currency: from_currency
+        from_amount: from_amount
+        limits:
+          min: min
+          max: max
+        to_currency: to_currency
+    PartnerConversionCalculateError:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+        details: {}
+    PartnerConversionCalculateError500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerConversionCalculateRequest:
+      required:
+      - from_currency
+      - to_currency
+      type: object
+      properties:
+        from_currency:
+          type: string
+          description: Код валюты списания
+        to_currency:
+          type: string
+          description: Код валюты зачисления
+        amount:
+          type: string
+          description: Сумма в валюте списания; если не указана — используется минимальная
+            из лимитов
+    PartnerConversionCalculateResponse:
+      required:
+      - calculation
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        calculation:
+          $ref: "#/components/schemas/PartnerConversionCalculateBlock"
+        warnings:
+          type: array
+          description: "Предупреждения, например недостаток средств"
+          items: {}
+      example:
+        calculation:
+          base_currency: base_currency
+          to_amount: to_amount
+          account_balance: ""
+          rate: rate
+          from_currency: from_currency
+          from_amount: from_amount
+          limits:
+            min: min
+            max: max
+          to_currency: to_currency
+        warnings:
+        - ""
+        - ""
+        ok: true
+    PartnerConversionCreateErr400:
+      required:
+      - message
+      - message_code
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+        details: {}
+    PartnerConversionCreateErr409:
+      required:
+      - message
+      - message_code
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+        details: {}
+    PartnerConversionCreateErr500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerConversionCreateItem:
+      required:
+      - completed_at
+      - created_at
+      - from_amount
+      - from_currency
+      - id
+      - rate
+      - status
+      - to_amount
+      - to_currency
+      type: object
+      properties:
+        id:
+          type: string
+        from_currency:
+          type: string
+        to_currency:
+          type: string
+        from_amount:
+          type: string
+        to_amount:
+          type: string
+        rate:
+          type: string
+        status:
+          type: string
+        created_at:
+          type: string
+        completed_at:
+          type: string
+          nullable: true
+      example:
+        completed_at: completed_at
+        to_amount: to_amount
+        rate: rate
+        from_currency: from_currency
+        from_amount: from_amount
+        created_at: created_at
+        id: id
+        to_currency: to_currency
+        status: status
+    PartnerConversionCreateRequest:
+      required:
+      - amount
+      - from_currency
+      - to_currency
+      type: object
+      properties:
+        from_currency:
+          type: string
+        to_currency:
+          type: string
+        amount:
+          type: string
+          description: Сумма списания в валюте from_currency
+        from_token:
+          type: string
+          nullable: true
+        to_token:
+          type: string
+          nullable: true
+        accept_rate_deviation:
+          type: boolean
+          description: Подтвердить операцию при отличии курса АБС от локального (по
+            умолчанию false)
+        expected_rate:
+          type: string
+          description: Ожидаемый курс для сверки с АБС
+          nullable: true
+    PartnerConversionCreateResponse:
+      required:
+      - conversion
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        conversion:
+          $ref: "#/components/schemas/PartnerConversionCreateItem"
+      example:
+        ok: true
+        message: message
+        conversion:
+          completed_at: completed_at
+          to_amount: to_amount
+          rate: rate
+          from_currency: from_currency
+          from_amount: from_amount
+          created_at: created_at
+          id: id
+          to_currency: to_currency
+          status: status
+    PartnerConversionLimits:
+      required:
+      - max
+      - min
+      type: object
+      properties:
+        min:
+          type: string
+        max:
+          type: string
+      example:
+        min: min
+        max: max
+    PartnerDepositAddressBlock:
+      required:
+      - active
+      - address
+      - blockchain_fee
+      - created_at
+      - id
+      - max_amount
+      - min_amount
+      - token
+      type: object
+      properties:
+        id:
+          type: integer
+        address:
+          type: string
+        token: {}
+        min_amount:
+          type: string
+          nullable: true
+        max_amount:
+          type: string
+          nullable: true
+        blockchain_fee:
+          type: string
+          nullable: true
+        active:
+          type: boolean
+        created_at:
+          type: string
+      example:
+        address: address
+        blockchain_fee: blockchain_fee
+        min_amount: min_amount
+        max_amount: max_amount
+        active: true
+        created_at: created_at
+        id: 0
+        token: ""
+    PartnerDepositDetailErr404:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerDepositDetailErr500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerDepositDetailResponse:
+      required:
+      - deposit
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        deposit: {}
+      example:
+        deposit: ""
+        ok: true
+    PartnerDepositsListErr500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    PartnerDepositsListResponse:
+      required:
+      - ok
+      - page
+      - page_size
+      - pages
+      - results
+      - total
+      type: object
+      properties:
+        ok:
+          type: boolean
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        pages:
+          type: integer
+        results:
+          type: array
+          items: {}
+      example:
+        total: 0
+        pages: 5
+        page: 6
+        ok: true
+        results:
+        - ""
+        - ""
+        page_size: 1
+    PartnerGenAddrErr400:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerGenAddrErr404:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerGenAddrErr500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerGenerateDepositAddressRequest:
+      required:
+      - account_id
+      - token_id
+      type: object
+      properties:
+        account_id:
+          type: string
+          description: UUID счёта UserAccount
+          format: uuid
+        token_id:
+          type: integer
+          description: ID токена (Token.id)
+    PartnerGenerateDepositAddressResponse:
+      required:
+      - deposit_address
+      - instructions
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        deposit_address:
+          $ref: "#/components/schemas/PartnerDepositAddressBlock"
+        instructions:
+          type: string
+      example:
+        instructions: instructions
+        deposit_address:
+          address: address
+          blockchain_fee: blockchain_fee
+          min_amount: min_amount
+          max_amount: max_amount
+          active: true
+          created_at: created_at
+          id: 0
+          token: ""
+        ok: true
+    PartnerWithdrawalCreateErr400:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+        code:
+          type: string
+    PartnerWithdrawalCreateErr404:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerWithdrawalCreateErr500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+    PartnerWithdrawalCreateRequest:
+      required:
+      - account_id
+      - amount
+      - details
+      - method_id
+      type: object
+      properties:
+        account_id:
+          type: string
+          description: UUID крипто-счёта списания
+          format: uuid
+        method_id:
+          type: integer
+          description: ID метода вывода (Paymethod)
+        amount:
+          type: string
+          description: Сумма вывода
+        details:
+          description: "Реквизиты назначения (ключи из полей метода, например адре\
+            с крипто)"
+    PartnerWithdrawalCreateResponse:
+      required:
+      - amount
+      - created_at
+      - destination
+      - fee_amount
+      - id
+      - method
+      - ok
+      - status
+      - total_amount
+      - type
+      type: object
+      properties:
+        ok:
+          type: boolean
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        status:
+          type: string
+        amount:
+          type: string
+        fee_amount:
+          type: string
+        total_amount:
+          type: string
+        method: {}
+        destination: {}
+        created_at:
+          type: string
+      example:
+        amount: amount
+        fee_amount: fee_amount
+        method: ""
+        total_amount: total_amount
+        destination: ""
+        created_at: created_at
+        id: 046b6c7f-0b8a-43b9-b35d-6489e6daee91
+        ok: true
+        type: type
+        status: status
+    PartnerWithdrawalDetailErr404:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerWithdrawalDetailErr500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerWithdrawalDetailResponse:
+      required:
+      - ok
+      - withdrawal
+      type: object
+      properties:
+        ok:
+          type: boolean
+        withdrawal: {}
+      example:
+        withdrawal: ""
+        ok: true
+    PartnerWithdrawalsListErr500:
+      required:
+      - message
+      - ok
+      type: object
+      properties:
+        ok:
+          type: boolean
+        message:
+          type: string
+        message_code:
+          type: string
+    PartnerWithdrawalsListResponse:
+      required:
+      - ok
+      - page
+      - page_size
+      - pages
+      - results
+      - total
+      type: object
+      properties:
+        ok:
+          type: boolean
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+        pages:
+          type: integer
+        results:
+          type: array
+          items: {}
+      example:
+        total: 0
+        pages: 5
+        page: 6
+        ok: true
+        results:
+        - ""
+        - ""
+        page_size: 1
     PayInErrorResponse:
       required:
       - message

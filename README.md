@@ -22,19 +22,21 @@ All URIs are relative to */*
 Class | Method | HTTP request | Description
 ------------ | ------------- | ------------- | -------------
 *DefaultApi* | [**V4PartnersBalanceRetrieve**](docs/DefaultApi.md#v4partnersbalanceretrieve) | **Get** /api/v4/partners/balance/ | Баланс партнёра
+*DefaultApi* | [**V4PartnersConversionsCalculateCreate**](docs/DefaultApi.md#v4partnersconversionscalculatecreate) | **Post** /api/v4/partners/conversions/calculate/ | Расчёт конвертации (партнёр)
+*DefaultApi* | [**V4PartnersConversionsCreateCreate**](docs/DefaultApi.md#v4partnersconversionscreatecreate) | **Post** /api/v4/partners/conversions/create/ | Создать конвертацию (партнёр)
+*DefaultApi* | [**V4PartnersDepositGenerateAddressCreate**](docs/DefaultApi.md#v4partnersdepositgenerateaddresscreate) | **Post** /api/v4/partners/deposit/generate-address/ | Сгенерировать адрес для пополнения (партнёр)
+*DefaultApi* | [**V4PartnersDepositsRetrieve**](docs/DefaultApi.md#v4partnersdepositsretrieve) | **Get** /api/v4/partners/deposits/ | Список депозитов (партнёр)
+*DefaultApi* | [**V4PartnersDepositsRetrieve2**](docs/DefaultApi.md#v4partnersdepositsretrieve2) | **Get** /api/v4/partners/deposits/{deposit_id}/ | Детали депозита (партнёр)
 *DefaultApi* | [**V4PartnersPaymethodsRetrieve**](docs/DefaultApi.md#v4partnerspaymethodsretrieve) | **Get** /api/v4/partners/paymethods/ | Список методов оплаты
 *DefaultApi* | [**V4PartnersRateRetrieve**](docs/DefaultApi.md#v4partnersrateretrieve) | **Get** /api/v4/partners/rate/ | Курс конвертации
+*DefaultApi* | [**V4PartnersWithdrawalCreateCreate**](docs/DefaultApi.md#v4partnerswithdrawalcreatecreate) | **Post** /api/v4/partners/withdrawal/create/ | Создать заявку на вывод (партнёр)
+*DefaultApi* | [**V4PartnersWithdrawalsRetrieve**](docs/DefaultApi.md#v4partnerswithdrawalsretrieve) | **Get** /api/v4/partners/withdrawals/ | Список выводов (партнёр)
+*DefaultApi* | [**V4PartnersWithdrawalsRetrieve2**](docs/DefaultApi.md#v4partnerswithdrawalsretrieve2) | **Get** /api/v4/partners/withdrawals/{withdrawal_id}/ | Детали вывода (партнёр)
 *AuthApi* | [**V4SessionJwtCreate**](docs/AuthApi.md#v4sessionjwtcreate) | **Post** /api/v4/session/jwt/ | Получить JWT токен
 *PayInApi* | [**V4PartnersPayinCreate**](docs/PayInApi.md#v4partnerspayincreate) | **Post** /api/v4/partners/payin/ | Создать PayIn
 *PayInApi* | [**V4PartnersPayinRetrieve**](docs/PayInApi.md#v4partnerspayinretrieve) | **Get** /api/v4/partners/payin/{payin_id}/ | Детали PayIn
 *PayOutApi* | [**V4PartnersPayoutCreate**](docs/PayOutApi.md#v4partnerspayoutcreate) | **Post** /api/v4/partners/payout/ | Создать PayOut
 *PayOutApi* | [**V4PartnersPayoutRetrieve**](docs/PayOutApi.md#v4partnerspayoutretrieve) | **Get** /api/v4/partners/payout/{payout_id}/ | Детали PayOut
-*SmsApi* | [**SmsMtsidJwksCreate**](docs/SmsApi.md#smsmtsidjwkscreate) | **Post** /api/sms/mtsid/jwks/ | 
-*SmsApi* | [**SmsMtsidJwksRetrieve**](docs/SmsApi.md#smsmtsidjwksretrieve) | **Get** /api/sms/mtsid/jwks/ | 
-*SmsApi* | [**SmsMtsidSmsOtpNotificationCreate**](docs/SmsApi.md#smsmtsidsmsotpnotificationcreate) | **Post** /api/sms/mtsid/sms-otp-notification/ | 
-*SmsApi* | [**SmsMtsidSmsOtpNotificationRetrieve**](docs/SmsApi.md#smsmtsidsmsotpnotificationretrieve) | **Get** /api/sms/mtsid/sms-otp-notification/ | 
-*SmsApi* | [**SmsMtsidWebhookCreate**](docs/SmsApi.md#smsmtsidwebhookcreate) | **Post** /api/sms/mtsid/webhook/ | 
-*SmsApi* | [**SmsMtsidWebhookRetrieve**](docs/SmsApi.md#smsmtsidwebhookretrieve) | **Get** /api/sms/mtsid/webhook/ | 
 *_Api* | [**V4PartnersAccountsSignupCreate**](docs/_Api.md#v4partnersaccountssignupcreate) | **Post** /api/v4/partners/accounts/signup/ | Регистрация Клиента
 *_Api* | [**V4PartnersAccountsUsersInfoCreate**](docs/_Api.md#v4partnersaccountsusersinfocreate) | **Post** /api/v4/partners/accounts/users/info/ | Информация о Клиенте
 
@@ -66,6 +68,39 @@ Class | Method | HTTP request | Description
  - [GenerateJwtResponse](docs/GenerateJwtResponse.md)
  - [GenerateJwtUnauthorized](docs/GenerateJwtUnauthorized.md)
  - [MethodEnum](docs/MethodEnum.md)
+ - [PartnerConversionCalculateBlock](docs/PartnerConversionCalculateBlock.md)
+ - [PartnerConversionCalculateError](docs/PartnerConversionCalculateError.md)
+ - [PartnerConversionCalculateError500](docs/PartnerConversionCalculateError500.md)
+ - [PartnerConversionCalculateRequest](docs/PartnerConversionCalculateRequest.md)
+ - [PartnerConversionCalculateResponse](docs/PartnerConversionCalculateResponse.md)
+ - [PartnerConversionCreateErr400](docs/PartnerConversionCreateErr400.md)
+ - [PartnerConversionCreateErr409](docs/PartnerConversionCreateErr409.md)
+ - [PartnerConversionCreateErr500](docs/PartnerConversionCreateErr500.md)
+ - [PartnerConversionCreateItem](docs/PartnerConversionCreateItem.md)
+ - [PartnerConversionCreateRequest](docs/PartnerConversionCreateRequest.md)
+ - [PartnerConversionCreateResponse](docs/PartnerConversionCreateResponse.md)
+ - [PartnerConversionLimits](docs/PartnerConversionLimits.md)
+ - [PartnerDepositAddressBlock](docs/PartnerDepositAddressBlock.md)
+ - [PartnerDepositDetailErr404](docs/PartnerDepositDetailErr404.md)
+ - [PartnerDepositDetailErr500](docs/PartnerDepositDetailErr500.md)
+ - [PartnerDepositDetailResponse](docs/PartnerDepositDetailResponse.md)
+ - [PartnerDepositsListErr500](docs/PartnerDepositsListErr500.md)
+ - [PartnerDepositsListResponse](docs/PartnerDepositsListResponse.md)
+ - [PartnerGenAddrErr400](docs/PartnerGenAddrErr400.md)
+ - [PartnerGenAddrErr404](docs/PartnerGenAddrErr404.md)
+ - [PartnerGenAddrErr500](docs/PartnerGenAddrErr500.md)
+ - [PartnerGenerateDepositAddressRequest](docs/PartnerGenerateDepositAddressRequest.md)
+ - [PartnerGenerateDepositAddressResponse](docs/PartnerGenerateDepositAddressResponse.md)
+ - [PartnerWithdrawalCreateErr400](docs/PartnerWithdrawalCreateErr400.md)
+ - [PartnerWithdrawalCreateErr404](docs/PartnerWithdrawalCreateErr404.md)
+ - [PartnerWithdrawalCreateErr500](docs/PartnerWithdrawalCreateErr500.md)
+ - [PartnerWithdrawalCreateRequest](docs/PartnerWithdrawalCreateRequest.md)
+ - [PartnerWithdrawalCreateResponse](docs/PartnerWithdrawalCreateResponse.md)
+ - [PartnerWithdrawalDetailErr404](docs/PartnerWithdrawalDetailErr404.md)
+ - [PartnerWithdrawalDetailErr500](docs/PartnerWithdrawalDetailErr500.md)
+ - [PartnerWithdrawalDetailResponse](docs/PartnerWithdrawalDetailResponse.md)
+ - [PartnerWithdrawalsListErr500](docs/PartnerWithdrawalsListErr500.md)
+ - [PartnerWithdrawalsListResponse](docs/PartnerWithdrawalsListResponse.md)
  - [PayInErrorResponse](docs/PayInErrorResponse.md)
  - [PayInNotFoundResponse](docs/PayInNotFoundResponse.md)
  - [PayInNotFoundResponse2](docs/PayInNotFoundResponse2.md)
